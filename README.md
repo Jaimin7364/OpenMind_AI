@@ -14,30 +14,19 @@ OpenMind AI is a modular, evidence-based web research and answer engine. The fir
 - `tests/`: shared tests (each owner adds tests for their module)
 - `storage/`: local cache/database data; contents are ignored by Git
 
-## Start the backend locally
+## Start the backend (team default)
 
-Requires Python 3.11 or 3.12.
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r backend/requirements.txt
-cp .env.example .env
-uvicorn backend.main:app --reload
-```
-
-Open `http://127.0.0.1:8000/health` for the health check and `http://127.0.0.1:8000/docs` for the interactive API docs.
-
-## Start with Docker Compose
-
-Requires Docker Desktop with Compose support.
+The backend runs in Docker so teammates use the same Python version and pinned Python dependencies. Install Docker Desktop with Compose support, then run:
 
 ```sh
-cp .env.example .env
 docker compose up --build
 ```
 
-The starter currently runs the backend only. Add SearXNG and frontend services when those modules are ready. The `/api/ask` endpoint currently validates the request, runs Member 1's initial query processor, and returns `pipeline_not_connected` until the other modules are integrated.
+Open `http://127.0.0.1:8000/health` for the health check and `http://127.0.0.1:8000/docs` for the interactive API docs. Stop it with `Ctrl+C`; run `docker compose down` to remove the container.
+
+The current Compose setup runs the backend only. As the team builds the frontend and search service, add those services to the same Compose file so the whole application can be started consistently. Docker reduces environment differences, but every teammate still needs Docker Desktop, and local port conflicts or network restrictions can still affect startup.
+
+The `/api/ask` endpoint currently validates the request, runs Member 1's initial query processor, and returns `pipeline_not_connected` until the other modules are integrated. A local Python setup is also possible, but Docker Compose is the team default.
 
 ## Team workflow
 
