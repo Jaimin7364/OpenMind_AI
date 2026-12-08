@@ -1,0 +1,1 @@
+"""OpenMind AI backend package."""
