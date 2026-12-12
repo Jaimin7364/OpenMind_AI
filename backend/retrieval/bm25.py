@@ -28,7 +28,7 @@ class BM25Ranker:
         for tokens in self.corpus_:
             self.document_frequencies_.update(set(tokens))
         if self.corpus_:
-            self.average_document_length_ = sum(map(len, self.corpus_)) / len(self.corpus_) 
+            self.average_document_length_ = sum(map(len, self.corpus_)) / len(self.corpus_)
         else:
             self.average_document_length_ = 0.0
         return self
