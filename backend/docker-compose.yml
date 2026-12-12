@@ -1,0 +1,17 @@
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: openmind-searxng
+
+    ports:
+      - "8080:8080"
+
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8080/
+      - SEARXNG_SECRET=d8ce7372b75ebce7e2b4c7286dd0a7531f388776cea55fa9501d5f03edd20b92
+
+    restart: unless-stopped
