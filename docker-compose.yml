@@ -12,3 +12,13 @@ services:
       APP_ENV: development
       LOG_LEVEL: info
     command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      OPENMIND_API_URL: http://backend:8000
+    depends_on:
+      - backend

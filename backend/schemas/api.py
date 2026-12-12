@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Intent = Literal[
     "definition", "explanation", "comparison", "recommendation",
@@ -13,12 +13,29 @@ Intent = Literal[
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
+    @field_validator("question")
+    @classmethod
+    def question_must_contain_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("question must contain non-whitespace text")
+        return cleaned
+
 
 class ProcessedQuery(BaseModel):
     original_query: str
     search_queries: list[str]
     keywords: list[str]
     intent: Intent
+
+
+class Document(BaseModel):
+    """Accessible page content returned by Member 2's discovery/crawler stage."""
+
+    title: str
+    url: str
+    content: str
+    published_date: str | None = None
 
 
 class Source(BaseModel):

@@ -32,9 +32,14 @@ Statuses are `answered`, `insufficient_evidence`, or `error`. Sources must come 
 
 ## Internal module data
 
-- Query processor to discovery: `ProcessedQuery` with `original_query`, `search_queries`, `keywords`, and `intent`.
-- Discovery/crawler to retrieval: documents with `title`, `url`, `content`, and optional `published_date`.
+- Query processor to discovery: `ProcessedQuery` with `original_query`, `search_queries`, `keywords`, and `intent`. Search queries are deterministic variants based on the user's wording, intent templates, and the small synonym dictionary in `backend/intelligence/query_processor.py`.
+- Discovery interface: implement `DiscoveryClient.search(query: ProcessedQuery) -> list[Document]` as an async method. Return a bounded list of fetched, readable pages using the `Document` schema (`title`, `url`, `content`, optional `published_date`). Configure the concrete client on `app.state.discovery_client` during application setup.
+- Discovery/crawler to retrieval: documents are `Document` objects with `title`, `url`, `content`, and optional `published_date`.
 - Retrieval to answering: `RankedEvidence` items with `text`, `source_url`, and `relevance_score`.
 - Answering to API: `AskResponse` as shown above.
 
-The Pydantic models for the API and query/evidence objects live in `backend/schemas/api.py`. The document record can be formalized with Member 2 when their module is implemented.
+The Pydantic models for the API, query, document, and evidence objects live in `backend/schemas/api.py`. Do not return empty or inaccessible page content as usable evidence.
+
+## Integrated request flow
+
+`POST /api/ask` processes the question, passes the `ProcessedQuery` to the configured `DiscoveryClient`, ranks returned `Document` records with `retrieve_and_rank`, and passes validated `RankedEvidence` plus source metadata to `build_answer`. If no discovery client is configured, the API returns `discovery_not_connected`; no answer or citation is fabricated. Member 2's implementation only needs to provide the documented `DiscoveryClient` interface to complete the end-to-end pipeline.
