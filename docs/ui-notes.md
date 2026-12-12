@@ -20,17 +20,17 @@ disagreement check is deliberately conservative and reports *potential*
 conflicts; it cannot establish which source is correct.
 It uses no pretrained model or external AI API.
 
-## API integration point
+## API integration
 
-Member 1 owns `backend/main.py` and the shared schemas. When the discovery and
-retrieval modules are connected, the `/api/ask` handler should pass the
-processed intent, ranked evidence, and available source metadata to
-`build_answer`, then return that `AskResponse`. Keep the contract in
-`backend/schemas/api.py`; do not create a second response schema in this module.
+Member 1 owns `backend/main.py` and the shared schemas. The `/api/ask` handler
+now passes processed queries to the discovery client, runs Member 3's
+`retrieve_and_rank`, and passes ranked evidence and source metadata to Member
+4's `build_answer`. It returns the shared `AskResponse` model. Keep this
+contract in `backend/schemas/api.py`; do not create a second response schema.
 
-The handler currently returns `pipeline_not_connected`. The UI can be started
-now, but evidence-based answers require Member 1 to connect Members 2, 3, and 4
-through that endpoint.
+Member 2's concrete `DiscoveryClient` is the remaining backend integration.
+Until it is attached, the API returns `discovery_not_connected` rather than an
+unsupported answer or citation.
 
 ## Frontend/API boundary
 

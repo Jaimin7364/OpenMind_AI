@@ -3,11 +3,14 @@
 import logging
 
 from fastapi import FastAPI, Request, Response, status
+from starlette.concurrency import run_in_threadpool
 
+from backend.answering import build_answer
 from backend.config import APP_NAME, APP_VERSION
 from backend.discovery.contracts import DiscoveryClient
 from backend.intelligence.query_processor import process_query
-from backend.schemas.api import AskRequest, AskResponse
+from backend.retrieval import retrieve_and_rank
+from backend.schemas.api import AskRequest, AskResponse, RankedEvidence, Source
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
@@ -63,8 +66,40 @@ async def ask(payload: AskRequest, request: Request) -> AskResponse:
             limitations=["no_search_results"],
         )
 
-    return AskResponse(
-        answer="Pages were found, but retrieval and answer construction are not connected yet.",
-        status="insufficient_evidence",
-        limitations=["retrieval_not_connected", "answering_not_connected"],
-    )
+    try:
+        retrieval_result = await run_in_threadpool(retrieve_and_rank, query, documents)
+        ranked_evidence = [
+            RankedEvidence.model_validate(item)
+            for item in retrieval_result.get("ranked_evidence", [])
+        ]
+    except Exception:
+        logger.exception("Retrieval failed while processing an ask request")
+        return AskResponse(
+            answer="Retrieved pages could not be ranked safely.",
+            status="error",
+            limitations=["retrieval_failed"],
+        )
+
+    source_metadata = {
+        document.url: Source(
+            title=document.title,
+            url=document.url,
+            published_date=document.published_date,
+        )
+        for document in documents
+    }
+    try:
+        return await run_in_threadpool(
+            build_answer,
+            payload.question,
+            ranked_evidence,
+            intent=query.intent,
+            source_metadata=source_metadata,
+        )
+    except Exception:
+        logger.exception("Answer construction failed while processing an ask request")
+        return AskResponse(
+            answer="An answer could not be constructed from the retrieved evidence.",
+            status="error",
+            limitations=["answer_construction_failed"],
+        )

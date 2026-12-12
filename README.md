@@ -24,7 +24,7 @@ docker compose up --build
 
 Open `http://127.0.0.1:3000` for the chat UI, `http://127.0.0.1:8000/health` for the health check, and `http://127.0.0.1:8000/docs` for the interactive API docs. The frontend's server-side API route forwards requests to the backend without exposing backend configuration to the browser. Stop the stack with `Ctrl+C`; run `docker compose down` to remove the containers. Docker reduces environment differences, but every teammate still needs Docker Desktop, and local port conflicts or network restrictions can still affect startup.
 
-The `/api/ask` endpoint currently validates the request, runs Member 1's initial query processor, and returns `pipeline_not_connected` until the other modules are integrated. The Member 4 answer builder and frontend integration boundary are documented in `docs/ui-notes.md`. A local Python setup is also possible, but Docker Compose is the team default.
+The backend pipeline now connects Member 1's query processing, Member 3's retrieval/ranking, and Member 4's evidence-based answer builder. Member 2's discovery/crawler implementation is the remaining backend integration; until its client is attached, `/api/ask` returns `discovery_not_connected`. The frontend is included in Docker Compose and forwards questions to the backend. A local Python setup is also possible, but Docker Compose is the team default.
 
 ## Team workflow
 

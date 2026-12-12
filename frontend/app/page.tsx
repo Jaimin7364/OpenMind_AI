@@ -34,8 +34,16 @@ const LIMITATION_MESSAGES: Record<string, string> = {
   insufficient_evidence: "There was not enough relevant evidence to answer.",
   evidence_excerpt_truncated:
     "A long passage was shortened for display; follow its source to read the full text.",
-  pipeline_not_connected:
-    "Search and retrieval are not connected to the answer service yet.",
+  discovery_not_connected:
+    "Live search is not connected yet. The other answer modules are ready.",
+  discovery_failed:
+    "Live search failed. Please try again in a moment.",
+  no_search_results:
+    "No accessible pages were found for this question.",
+  retrieval_failed:
+    "The retrieved pages could not be ranked safely.",
+  answer_construction_failed:
+    "An answer could not be built from the retrieved evidence.",
   potential_conflicting_evidence:
     "Retrieved sources contain claims that may disagree.",
 };
