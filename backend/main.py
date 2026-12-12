@@ -2,7 +2,7 @@
 
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response, status
 
 from backend.config import APP_NAME, APP_VERSION
 from backend.discovery.contracts import DiscoveryClient
@@ -12,6 +12,20 @@ from backend.schemas.api import AskRequest, AskResponse
 logger = logging.getLogger(__name__)
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
 app.state.discovery_client = None
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {
+        "message": "OpenMind API is running",
+        "health": "/health",
+        "ask": "/api/ask",
+    }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> Response:
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.get("/health")
