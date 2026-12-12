@@ -9,35 +9,22 @@ OpenMind AI is a modular, evidence-based web research and answer engine. The fir
 - `backend/discovery/` and `backend/crawler/`: Member 2 search and safe page extraction
 - `backend/retrieval/`: Member 3 ranking and evidence selection
 - `backend/answering/`: Member 4 answer construction
-- `frontend/`: Member 4 chat UI (to be initialized)
+- `frontend/`: Member 4 Next.js chat UI and same-origin API proxy
 - `docs/api-contracts.md`: shared module and API contracts
 - `tests/`: shared tests (each owner adds tests for their module)
 - `storage/`: local cache/database data; contents are ignored by Git
 
-## Start the backend (team default)
+## Start the application (team default)
 
-The backend runs in Docker so teammates use the same Python version and pinned Python dependencies. Install Docker Desktop with Compose support, then run:
+Docker Compose starts the backend and the Member 4 Next.js frontend together. It gives teammates the same Python and Node runtime dependencies. Install Docker Desktop with Compose support, then run:
 
 ```sh
 docker compose up --build
 ```
 
-Open `http://127.0.0.1:8000/health` for the health check and `http://127.0.0.1:8000/docs` for the interactive API docs. Stop it with `Ctrl+C`; run `docker compose down` to remove the container.
+Open `http://127.0.0.1:3000` for the chat UI, `http://127.0.0.1:8000/health` for the health check, and `http://127.0.0.1:8000/docs` for the interactive API docs. The frontend's server-side API route forwards requests to the backend without exposing backend configuration to the browser. Stop the stack with `Ctrl+C`; run `docker compose down` to remove the containers. Docker reduces environment differences, but every teammate still needs Docker Desktop, and local port conflicts or network restrictions can still affect startup.
 
-The current Compose setup runs the backend only. As the team builds the frontend and search service, add those services to the same Compose file so the whole application can be started consistently. Docker reduces environment differences, but every teammate still needs Docker Desktop, and local port conflicts or network restrictions can still affect startup.
-
-The `/api/ask` endpoint validates and processes a question, then calls the configured discovery interface when available. Until Member 2's discovery client is connected, it returns `discovery_not_connected`; after discovery, retrieval and answer construction are still needed. A local Python setup is also possible, but Docker Compose is the team default.
-
-## Run backend tests
-
-Tests run in the same Docker environment:
-
-```sh
-docker compose build backend
-docker compose run --rm backend pytest -q
-```
-
-The API and query processor are owned by Member 1. Discovery is exposed through the async `DiscoveryClient` interface; the actual search/crawler implementation belongs to Member 2. Retrieval and answer construction remain separate modules until their owners integrate them.
+The `/api/ask` endpoint currently validates the request, runs Member 1's initial query processor, and returns `pipeline_not_connected` until the other modules are integrated. The Member 4 answer builder and frontend integration boundary are documented in `docs/ui-notes.md`. A local Python setup is also possible, but Docker Compose is the team default.
 
 ## Team workflow
 
