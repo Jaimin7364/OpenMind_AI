@@ -1,12 +1,17 @@
 """FastAPI application entry point."""
 
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
 
 from backend.config import APP_NAME, APP_VERSION
+from backend.discovery.contracts import DiscoveryClient
 from backend.intelligence.query_processor import process_query
 from backend.schemas.api import AskRequest, AskResponse
 
+logger = logging.getLogger(__name__)
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
+app.state.discovery_client = None
 
 
 @app.get("/health")
@@ -15,11 +20,37 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/ask", response_model=AskResponse)
-def ask(request: AskRequest) -> AskResponse:
-    """Validate and process a question; full retrieval integration is pending."""
-    process_query(request.question)
+async def ask(payload: AskRequest, request: Request) -> AskResponse:
+    """Process a question and call discovery when Member 2's client is attached."""
+    query = process_query(payload.question)
+    discovery_client: DiscoveryClient | None = request.app.state.discovery_client
+
+    if discovery_client is None:
+        return AskResponse(
+            answer="The question was processed, but web discovery is not connected yet.",
+            status="insufficient_evidence",
+            limitations=["discovery_not_connected"],
+        )
+
+    try:
+        documents = await discovery_client.search(query)
+    except Exception:
+        logger.exception("Discovery failed while processing an ask request")
+        return AskResponse(
+            answer="Web discovery failed while processing this question.",
+            status="error",
+            limitations=["discovery_failed"],
+        )
+
+    if not documents:
+        return AskResponse(
+            answer="No accessible pages were found for this question.",
+            status="insufficient_evidence",
+            limitations=["no_search_results"],
+        )
+
     return AskResponse(
-        answer="The search, retrieval, and answer modules are not connected yet.",
+        answer="Pages were found, but retrieval and answer construction are not connected yet.",
         status="insufficient_evidence",
-        limitations=["pipeline_not_connected"],
+        limitations=["retrieval_not_connected", "answering_not_connected"],
     )

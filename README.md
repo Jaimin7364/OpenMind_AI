@@ -26,7 +26,18 @@ Open `http://127.0.0.1:8000/health` for the health check and `http://127.0.0.1:8
 
 The current Compose setup runs the backend only. As the team builds the frontend and search service, add those services to the same Compose file so the whole application can be started consistently. Docker reduces environment differences, but every teammate still needs Docker Desktop, and local port conflicts or network restrictions can still affect startup.
 
-The `/api/ask` endpoint currently validates the request, runs Member 1's initial query processor, and returns `pipeline_not_connected` until the other modules are integrated. A local Python setup is also possible, but Docker Compose is the team default.
+The `/api/ask` endpoint validates and processes a question, then calls the configured discovery interface when available. Until Member 2's discovery client is connected, it returns `discovery_not_connected`; after discovery, retrieval and answer construction are still needed. A local Python setup is also possible, but Docker Compose is the team default.
+
+## Run backend tests
+
+Tests run in the same Docker environment:
+
+```sh
+docker compose build backend
+docker compose run --rm backend pytest -q
+```
+
+The API and query processor are owned by Member 1. Discovery is exposed through the async `DiscoveryClient` interface; the actual search/crawler implementation belongs to Member 2. Retrieval and answer construction remain separate modules until their owners integrate them.
 
 ## Team workflow
 
