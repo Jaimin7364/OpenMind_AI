@@ -39,3 +39,7 @@ Statuses are `answered`, `insufficient_evidence`, or `error`. Sources must come 
 - Answering to API: `AskResponse` as shown above.
 
 The Pydantic models for the API, query, document, and evidence objects live in `backend/schemas/api.py`. Do not return empty or inaccessible page content as usable evidence.
+
+## Integrated request flow
+
+`POST /api/ask` processes the question, passes the `ProcessedQuery` to the configured `DiscoveryClient`, ranks returned `Document` records with `retrieve_and_rank`, and passes validated `RankedEvidence` plus source metadata to `build_answer`. If no discovery client is configured, the API returns `discovery_not_connected`; no answer or citation is fabricated. Member 2's implementation only needs to provide the documented `DiscoveryClient` interface to complete the end-to-end pipeline.

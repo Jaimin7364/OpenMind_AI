@@ -82,7 +82,7 @@ def test_ask_reports_search_module_failure_without_exposing_exception(client):
     assert "private details" not in response.text
 
 
-def test_ask_does_not_claim_answer_when_later_modules_are_missing(client):
+def test_ask_retrieves_ranks_and_answers_with_actual_source_metadata(client):
     document = Document(
         title="Docker overview",
         url="https://example.org/docker",
@@ -94,9 +94,13 @@ def test_ask_does_not_claim_answer_when_later_modules_are_missing(client):
     result = response.json()
 
     assert response.status_code == 200
-    assert result["status"] == "insufficient_evidence"
-    assert result["sources"] == []
-    assert result["limitations"] == [
-        "retrieval_not_connected",
-        "answering_not_connected",
+    assert result["status"] == "answered"
+    assert "Docker is a container platform." in result["answer"]
+    assert result["sources"] == [
+        {
+            "title": "Docker overview",
+            "url": "https://example.org/docker",
+            "published_date": None,
+        }
     ]
+    assert result["limitations"] == []
