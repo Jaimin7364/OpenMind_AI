@@ -105,6 +105,83 @@ class BuildAnswerTests(unittest.TestCase):
         self.assertEqual(response.answer.count("- "), 1)
         self.assertEqual(len(response.sources), 1)
 
+    def test_skips_question_fragments_and_headings(self) -> None:
+        evidence = [
+            RankedEvidence(
+                text="What is hybrid cloud computing?",
+                source_url="https://docs.example.org/cloud",
+                relevance_score=0.95,
+            ),
+            RankedEvidence(
+                text="Distinguishing cloud computing from utility computing.",
+                source_url="https://docs.example.org/cloud",
+                relevance_score=0.9,
+            ),
+            RankedEvidence(
+                text="Cloud computing is on-demand access to shared computing resources.",
+                source_url="https://docs.example.org/cloud",
+                relevance_score=0.8,
+            ),
+        ]
+
+        response = build_answer("What is cloud computing?", evidence)
+
+        self.assertEqual(response.status, "answered")
+        self.assertIn("Cloud computing is on-demand access", response.answer)
+        self.assertNotIn("hybrid cloud computing?", response.answer)
+        self.assertNotIn("Distinguishing cloud computing", response.answer)
+
+    def test_expanded_query_terms_filter_unrelated_initialism_matches(self) -> None:
+        evidence = [
+            RankedEvidence(
+                text="Narendra Modi, then the Chief Minister of Gujarat, was elected prime minister in 2014.",
+                source_url="https://example.org/pm-fund",
+                relevance_score=1.0,
+            ),
+            RankedEvidence(
+                text="Narendra Modi is the current Prime Minister of India.",
+                source_url="https://example.org/prime-minister",
+                relevance_score=0.9,
+            ),
+        ]
+
+        response = build_answer("Who is PM of India?", evidence)
+
+        self.assertEqual(response.status, "answered")
+        self.assertIn("Narendra Modi is the current Prime Minister of India.", response.answer)
+        self.assertNotIn("elected prime minister in 2014", response.answer)
+
+    def test_current_president_question_filters_historical_presidents(self) -> None:
+        evidence = [
+            RankedEvidence(
+                text="Learn who the current President of India is in 2026.",
+                source_url="https://example.org/past-presidents",
+                relevance_score=1.0,
+            ),
+            RankedEvidence(
+                text="Radhakrishnan was Second President of India.",
+                source_url="https://example.org/past-presidents",
+                relevance_score=0.95,
+            ),
+            RankedEvidence(
+                text="The current President of India is Droupadi Murmu.",
+                source_url="https://example.org/current-president",
+                relevance_score=0.9,
+            ),
+        ]
+
+        response = build_answer(
+            "Who is president of India?",
+            evidence,
+            evidence_query="current president india",
+        )
+
+        self.assertEqual(response.status, "answered")
+        self.assertIn("Droupadi Murmu", response.answer)
+        self.assertNotIn("Radhakrishnan", response.answer)
+        self.assertNotIn("Learn who", response.answer)
+        self.assertEqual(response.answer.count("- "), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

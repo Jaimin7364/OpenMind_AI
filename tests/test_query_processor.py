@@ -71,3 +71,28 @@ def test_unknown_synonyms_keep_original_query_and_make_intent_variant():
     assert result.search_queries[0] == "Tell me about photosynthesis"
     assert "tell photosynthesis" in result.search_queries
     assert result.intent == "factual_lookup"
+
+
+def test_common_initialism_expands_for_discovery():
+    for question in (
+        "Who is PM of India?",
+        "Who is current PM of India?",
+        "Who is prime minister of India?",
+    ):
+        result = process_query(question)
+        assert "current prime minister india" in result.search_queries
+
+
+def test_president_queries_search_for_current_officeholder():
+    for question in (
+        "Who is president of India?",
+        "Who is current president of India?",
+    ):
+        result = process_query(question)
+        assert result.search_queries[-1] == "current president india"
+
+
+def test_historical_officeholder_questions_do_not_get_current_query():
+    result = process_query("Who was prime minister of India in 2014?")
+
+    assert "current prime minister india" not in result.search_queries

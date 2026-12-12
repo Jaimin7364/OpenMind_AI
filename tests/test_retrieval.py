@@ -93,6 +93,36 @@ def test_pipeline_ranks_relevant_passage_first_and_is_deterministic():
     assert set(evidence[0]).issuperset({"text", "source_url", "relevance_score"})
 
 
+def test_pipeline_uses_last_synonym_expansion_for_ranking():
+    query = {
+        "original_query": "Who is PM of India?",
+        "search_queries": [
+            "Who is PM of India?",
+            "pm india",
+            "current prime minister india",
+        ],
+        "keywords": ["pm", "india"],
+        "intent": "factual_lookup",
+    }
+    documents = [
+        {
+            "title": "PM Cares",
+            "url": "https://example.com/fund",
+            "content": "The PM Cares Fund supports relief work.",
+        },
+        {
+            "title": "Prime Minister",
+            "url": "https://example.com/pm",
+            "content": "Narendra Modi is the current Prime Minister of India.",
+        },
+    ]
+
+    evidence = retrieve_and_rank(query, documents, top_k=5)["ranked_evidence"]
+
+    assert evidence
+    assert evidence[0]["source_url"] == "https://example.com/pm"
+
+
 def test_pipeline_handles_empty_query_documents_and_top_k_zero():
     assert retrieve_and_rank({"original_query": "", "search_queries": []}, []) == {"ranked_evidence": []}
     assert retrieve_and_rank("cloud computing", [], top_k=10) == {"ranked_evidence": []}

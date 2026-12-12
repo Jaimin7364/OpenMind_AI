@@ -16,7 +16,7 @@ OpenMind AI is a modular, evidence-based web research and answer engine. The fir
 
 ## Start the application (team default)
 
-Docker Compose starts the backend and the Member 4 Next.js frontend together. It gives teammates the same Python and Node runtime dependencies. Install Docker Desktop with Compose support, then run:
+Docker Compose starts the backend, SearXNG search service, and Member 4 Next.js frontend together. It gives teammates the same Python and Node runtime dependencies. Install Docker Desktop with Compose support, then run:
 
 ```sh
 docker compose up --build
@@ -24,7 +24,18 @@ docker compose up --build
 
 Open `http://127.0.0.1:3000` for the chat UI, `http://127.0.0.1:8000/health` for the health check, and `http://127.0.0.1:8000/docs` for the interactive API docs. The frontend's server-side API route forwards requests to the backend without exposing backend configuration to the browser. Stop the stack with `Ctrl+C`; run `docker compose down` to remove the containers. Docker reduces environment differences, but every teammate still needs Docker Desktop, and local port conflicts or network restrictions can still affect startup.
 
-The backend pipeline now connects Member 1's query processing, Member 3's retrieval/ranking, and Member 4's evidence-based answer builder. Member 2's discovery/crawler implementation is the remaining backend integration; until its client is attached, `/api/ask` returns `discovery_not_connected`. The frontend is included in Docker Compose and forwards questions to the backend. A local Python setup is also possible, but Docker Compose is the team default.
+The backend pipeline connects Member 1's query processing, Member 2's SearXNG discovery and safe crawler, Member 3's retrieval/ranking, and Member 4's evidence-based answer builder. Discovery checks up to three query variants and three page results per query, while honoring site access rules. The answer builder skips question fragments and headings that do not state a claim. The frontend is included in Docker Compose and forwards questions to the backend. A local Python setup is also possible, but Docker Compose is the team default.
+
+## Run the tests
+
+Build the backend image with the crawler dependencies, then run all Python tests without making live web requests:
+
+```sh
+docker compose build backend
+docker compose run --rm --no-deps backend pytest -q
+```
+
+The live crawler demo is separate from pytest; run `python -m backend.test_crawl` only when you intentionally want to fetch a public page.
 
 ## Team workflow
 

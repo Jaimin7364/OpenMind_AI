@@ -28,9 +28,10 @@ now passes processed queries to the discovery client, runs Member 3's
 4's `build_answer`. It returns the shared `AskResponse` model. Keep this
 contract in `backend/schemas/api.py`; do not create a second response schema.
 
-Member 2's concrete `DiscoveryClient` is the remaining backend integration.
-Until it is attached, the API returns `discovery_not_connected` rather than an
-unsupported answer or citation.
+Member 2's `research_web` pipeline is connected through
+`SearXNGDiscoveryClient`. Root Docker Compose starts SearXNG alongside the
+backend and frontend. If search returns no accessible pages, the API returns
+`no_search_results`; it never fabricates an answer or citation.
 
 ## Frontend/API boundary
 

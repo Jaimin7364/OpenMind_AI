@@ -45,6 +45,7 @@ INTENT_RULES: tuple[tuple[Intent, tuple[str, ...]], ...] = (
 # Directional replacements are intentionally modest. They create alternative
 # search phrasings without treating every related word as interchangeable.
 SYNONYMS: dict[str, tuple[str, ...]] = {
+    "pm": ("prime minister",),
     "advantage": ("benefit", "pro"),
     "advantages": ("benefits", "pros"),
     "benefit": ("advantage",),
@@ -60,6 +61,10 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 
 MAX_SEARCH_QUERIES = 4
+_HISTORICAL_OFFICE_QUERY = re.compile(
+    r"\b(?:was|were|former|previous|historical|past|in\s+(?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
 
 
 def normalize_text(text: str) -> str:
@@ -111,6 +116,21 @@ def _intent_query(base_query: str, intent: Intent) -> str | None:
     return templates.get(intent)
 
 
+def _current_office_query(question: str, keywords: list[str]) -> str | None:
+    """Expand present-tense officeholder questions into current-role searches."""
+    if _HISTORICAL_OFFICE_QUERY.search(question):
+        return None
+
+    terms = [keyword for keyword in keywords if keyword != "current"]
+    if "pm" in terms:
+        terms = [term for term in terms if term != "pm"]
+        terms = ["prime", "minister", *terms]
+    elif "president" not in terms and not {"prime", "minister"}.issubset(terms):
+        return None
+
+    return "current " + " ".join(terms) if terms else None
+
+
 def _build_search_queries(
     original_query: str, keywords: list[str], intent: Intent
 ) -> list[str]:
@@ -137,7 +157,26 @@ def _build_search_queries(
             expanded[index] = replacement
             add(" ".join(expanded))
             if len(queries) >= MAX_SEARCH_QUERIES:
-                return queries
+                break
+        if len(queries) >= MAX_SEARCH_QUERIES:
+            break
+
+    current_office_query = _current_office_query(original_query, keywords)
+    if current_office_query:
+        queries = [
+            query for query in queries
+            if query.casefold() != current_office_query.casefold()
+        ]
+        queries.append(current_office_query)
+        if len(queries) > MAX_SEARCH_QUERIES:
+            # Keep the user's wording and the most specific expansions,
+            # making the current-office query the final ranking phrase.
+            preceding = queries[:-1]
+            queries = [
+                preceding[0],
+                *preceding[-(MAX_SEARCH_QUERIES - 2):],
+                current_office_query,
+            ]
 
     return queries[:MAX_SEARCH_QUERIES]
 

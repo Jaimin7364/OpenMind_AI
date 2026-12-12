@@ -69,6 +69,7 @@ def test_ask_passes_processed_query_to_discovery_and_handles_no_results(client):
     assert fake.received_query.intent == "explanation"
     assert response.json()["status"] == "insufficient_evidence"
     assert response.json()["limitations"] == ["no_search_results"]
+    assert "No accessible pages" not in response.json()["answer"]
 
 
 def test_ask_reports_search_module_failure_without_exposing_exception(client):

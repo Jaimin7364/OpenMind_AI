@@ -41,7 +41,9 @@ def _query_text(query: Any) -> str:
 
     search_queries = query_data.get("search_queries")
     if isinstance(search_queries, list):
-        for item in search_queries:
+        # Query processing stores the most specific synonym-expanded search
+        # phrase last; prefer it over the original wording for ranking.
+        for item in reversed(search_queries):
             if isinstance(item, str) and item.strip():
                 return item.strip()
 

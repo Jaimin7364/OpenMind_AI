@@ -21,6 +21,14 @@ _STOP_WORDS = {
 }
 _TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 _SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+")
+_PREDICATE_PATTERN = re.compile(
+    r"\b(?:am|is|are|was|were|be|been|being|has|have|had|can|could|will|"
+    r"would|may|might|must|should|provides?|offers?|supports?|uses?|enables?|"
+    r"allows?|includes?|requires?|contains?|consists?|refers?|means?|defines?|"
+    r"represents?|creates?|runs?|stores?|connects?|delivers?|helps?|makes?|"
+    r"costs?|differs?|depends?)\b",
+    re.IGNORECASE,
+)
 _NUMBER_PATTERN = re.compile(r"\b\d+(?:[,.]\d+)*(?:\s?%|\s?[a-zA-Z]+)?\b")
 
 _HEADINGS: dict[Intent, str] = {
@@ -39,6 +47,7 @@ def build_answer(
     ranked_evidence: Sequence[RankedEvidence],
     *,
     intent: Intent = "unknown",
+    evidence_query: str | None = None,
     source_metadata: Mapping[str, Source] | None = None,
 ) -> AskResponse:
     """Build a cautious answer using only relevant retrieved passages.
@@ -50,9 +59,14 @@ def build_answer(
     if not normalized_question:
         raise ValueError("question must not be empty")
 
-    query_terms = _terms(normalized_question)
+    current_office_lookup = _is_current_office_lookup(normalized_question)
+    matching_query = (
+        evidence_query if current_office_lookup and evidence_query else normalized_question
+    )
+    query_terms = _query_terms(matching_query)
     if not query_terms:
         return _insufficient_evidence()
+    minimum_query_overlap = min(2, len(query_terms))
 
     metadata = source_metadata or {}
     candidates: list[tuple[float, int, str, str]] = []
@@ -61,7 +75,9 @@ def build_answer(
         text = item.text.strip()
         if source_url is None or not text or not isfinite(item.relevance_score):
             continue
-        if not query_terms.intersection(_terms(text)):
+        if current_office_lookup and "current" not in _terms(text):
+            continue
+        if len(query_terms.intersection(_terms(text))) < minimum_query_overlap:
             continue
         candidates.append((item.relevance_score, position, source_url, text))
 
@@ -69,12 +85,16 @@ def build_answer(
     selected: list[tuple[str, str]] = []
     source_counts: dict[str, int] = {}
     excerpts_truncated = False
+    max_selected_evidence = 1 if current_office_lookup else MAX_SELECTED_EVIDENCE
+    max_claims_per_source = 1 if current_office_lookup else 2
     for _, _, source_url, text in candidates:
         identity = _url_identity(source_url)
-        if identity is None or source_counts.get(identity, 0) >= 2:
+        if identity is None or source_counts.get(identity, 0) >= max_claims_per_source:
             continue
         for sentence in _split_sentences(text):
             claim = sentence.strip()
+            if not _is_declarative_claim(claim):
+                continue
             if len(claim) > MAX_CLAIM_LENGTH:
                 marker = " [excerpt truncated]"
                 claim = claim[:MAX_CLAIM_LENGTH - len(marker)].rsplit(" ", 1)[0]
@@ -85,7 +105,7 @@ def build_answer(
             selected.append((claim, source_url))
             source_counts[identity] = source_counts.get(identity, 0) + 1
             break
-        if len(selected) >= MAX_SELECTED_EVIDENCE:
+        if len(selected) >= max_selected_evidence:
             break
 
     if not selected:
@@ -216,15 +236,46 @@ def _source_for(source_url: str, metadata: Mapping[str, Source]) -> Source:
 
 def _terms(text: str) -> set[str]:
     return {
-        token
+        token[:-1] if len(token) > 4 and token.endswith("s") else token
         for token in _TOKEN_PATTERN.findall(text.lower())
         if token not in _STOP_WORDS
     }
 
 
+def _query_terms(text: str) -> set[str]:
+    """Include role expansions for officeholder questions."""
+    terms = _terms(text)
+    if _is_current_office_lookup(text):
+        terms.add("current")
+        if "pm" in terms:
+            terms.update({"prime", "minister"})
+    return terms
+
+
+def _is_current_office_lookup(text: str) -> bool:
+    has_office = bool(re.search(r"\b(?:pm|president|prime minister)\b", text, re.IGNORECASE))
+    is_historical = bool(
+        re.search(
+            r"\b(?:was|were|former|previous|historical|past|in\s+(?:19|20)\d{2})\b",
+            text,
+            re.IGNORECASE,
+        )
+    )
+    return has_office and not is_historical
+
+
 def _split_sentences(text: str) -> list[str]:
     sentences = [sentence.strip() for sentence in _SENTENCE_BOUNDARY.split(text)]
     return [sentence for sentence in sentences if sentence]
+
+
+def _is_declarative_claim(text: str) -> bool:
+    """Exclude question-like snippets and headings without a predicate."""
+    if text.rstrip().endswith("?"):
+        return False
+    if re.match(r"\s*(?:learn|discover|find out|read more|click|explore)\b", text, re.IGNORECASE):
+        return False
+    return bool(_PREDICATE_PATTERN.search(text))
 
 
 def _is_duplicate(claim: str, previous_claims: Iterable[str]) -> bool:

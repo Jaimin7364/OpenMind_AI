@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.answering import build_answer
 from backend.config import APP_NAME, APP_VERSION
+from backend.discovery.client import SearXNGDiscoveryClient
 from backend.discovery.contracts import DiscoveryClient
 from backend.intelligence.query_processor import process_query
 from backend.retrieval import retrieve_and_rank
@@ -14,7 +15,7 @@ from backend.schemas.api import AskRequest, AskResponse, RankedEvidence, Source
 
 logger = logging.getLogger(__name__)
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
-app.state.discovery_client = None
+app.state.discovery_client = SearXNGDiscoveryClient()
 
 
 @app.get("/")
@@ -61,13 +62,20 @@ async def ask(payload: AskRequest, request: Request) -> AskResponse:
 
     if not documents:
         return AskResponse(
-            answer="No accessible pages were found for this question.",
+            answer="I couldn't find enough accessible page content to answer this question.",
             status="insufficient_evidence",
             limitations=["no_search_results"],
         )
 
     try:
-        retrieval_result = await run_in_threadpool(retrieve_and_rank, query, documents)
+        # Return extra candidates because the answer builder discards headings,
+        # questions, and other fragments that are not complete claims.
+        retrieval_result = await run_in_threadpool(
+            retrieve_and_rank,
+            query,
+            documents,
+            top_k=60,
+        )
         ranked_evidence = [
             RankedEvidence.model_validate(item)
             for item in retrieval_result.get("ranked_evidence", [])
@@ -94,6 +102,7 @@ async def ask(payload: AskRequest, request: Request) -> AskResponse:
             payload.question,
             ranked_evidence,
             intent=query.intent,
+            evidence_query=(query.search_queries[-1] if query.search_queries else query.original_query),
             source_metadata=source_metadata,
         )
     except Exception:

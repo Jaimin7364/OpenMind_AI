@@ -11,6 +11,9 @@ services:
     environment:
       APP_ENV: development
       LOG_LEVEL: info
+      SEARXNG_URL: http://searxng:8080/search
+    depends_on:
+      - searxng
     command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
   frontend:
     build:
@@ -22,3 +25,15 @@ services:
       OPENMIND_API_URL: http://backend:8000
     depends_on:
       - backend
+  searxng:
+    image: searxng/searxng:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8080/
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-openmind-local-dev-only-change-me}
+      SEARXNG_LIMITER: "false"
+      SEARXNG_IMAGE_PROXY: "false"
+    restart: unless-stopped

@@ -1,4 +1,6 @@
 
+import os
+
 import requests
 
 from backend.discovery.normalizer import (
@@ -6,7 +8,7 @@ from backend.discovery.normalizer import (
 )
 
 
-SEARXNG_URL = "http://localhost:8080/search"
+SEARXNG_URL = os.getenv("SEARXNG_URL", "http://localhost:8080/search")
 
 
 def search_web(query: str, limit: int = 10) -> list:

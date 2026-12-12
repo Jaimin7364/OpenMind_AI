@@ -3,6 +3,7 @@ use_default_settings: true
 
 general:
   instance_name: "OpenMind AI Search"
+  contact_url: "https://github.com/Jaimin7364/OpenMind_AI"
 
 server:
   secret_key: "d8ce7372b75ebce7e2b4c7286dd0a7531f388776cea55fa9501d5f03edd20b92"
